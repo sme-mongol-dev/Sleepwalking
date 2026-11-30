@@ -312,13 +312,13 @@ namespace Sleepwalking
         public void CompleteDream()
         {
             if (!inDream || transitioning || dying) return;
-            StartCoroutine(WakeTransition());
+            StartCoroutine(NextDreamTransition());
         }
 
-        IEnumerator WakeTransition()
+        IEnumerator NextDreamTransition()
         {
             transitioning = true;
-            transitionText = "WAKING UP";
+            transitionText = "FALLING ASLEEP";
             if (player != null) player.ControlsEnabled = false;
             PlayCue("Sleep");
             for (float elapsed = 0f; elapsed < .45f; elapsed += Time.unscaledDeltaTime)
@@ -326,7 +326,6 @@ namespace Sleepwalking
                 fade = elapsed / .45f;
                 yield return null;
             }
-            inDream = false;
             if (activeTutorial) tutorialStage = Mathf.Min(2, tutorialStage + 1);
             else
             {
@@ -336,15 +335,18 @@ namespace Sleepwalking
             DestroyLevel();
             roomChange++;
             ApplyRoomChange();
-            GameCamera.GetComponent<Sleepwalking.Visual.PixelRoomView>()?.SetDirectRendering(false);
-            room.SetActive(true);
-            GameCamera.transform.position = roomCameraPosition;
-            GameCamera.transform.rotation = roomCameraRotation;
-            GameCamera.orthographic = roomOrthographic;
-            GameCamera.orthographicSize = roomOrthographicSize;
+            // Destroy удаляет объекты в конце кадра: следующий сон создаётся после этого.
+            yield return null;
+            BeginDreamPerformance();
+            CreateLevel();
+            FrameDreamCamera();
+            UpdateBeamWidths();
+            cameraVelocity = Vector3.zero;
+            GameCamera.transform.rotation = Quaternion.identity;
+            activeTheme?.FrameBackdrop(GameCamera);
             Sleepwalking.Audio.SleepwalkingAudioDirector audio = Sleepwalking.Audio.SleepwalkingAudioDirector.CreateOrGet();
-            if (audio != null) audio.EnterRoom();
-            CallUi("EnterRoom");
+            if (audio != null) audio.EnterDream((Sleepwalking.Audio.DreamTheme)style);
+            CallUi("EnterDream");
             for (float elapsed = 0f; elapsed < .3f; elapsed += Time.unscaledDeltaTime)
             {
                 fade = 1f - elapsed / .3f;

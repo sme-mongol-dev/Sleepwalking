@@ -224,7 +224,6 @@ namespace Sleepwalking.Tests.PlayMode
             Assert.That(game, Is.Not.Null, "The gameplay component must be present.");
 
             Type type = game.GetType();
-            MethodInfo startDream = type.GetMethod("StartDream", BindingFlags.Instance | BindingFlags.Public);
             MethodInfo completeDream = type.GetMethod("CompleteDream", BindingFlags.Instance | BindingFlags.Public);
             MethodInfo killPlayer = type.GetMethod("KillPlayer", BindingFlags.Instance | BindingFlags.Public);
             MethodInfo restartDream = type.GetMethod("RestartDream", BindingFlags.Instance | BindingFlags.Public);
@@ -236,7 +235,6 @@ namespace Sleepwalking.Tests.PlayMode
             FieldInfo paintField = type.GetField("paint", BindingFlags.Instance | BindingFlags.NonPublic);
             FieldInfo dying = type.GetField("dying", BindingFlags.Instance | BindingFlags.NonPublic);
             FieldInfo uiField = type.GetField("UI", BindingFlags.Instance | BindingFlags.Public);
-            Assert.That(startDream, Is.Not.Null);
             Assert.That(completeDream, Is.Not.Null);
             Assert.That(killPlayer, Is.Not.Null);
             Assert.That(restartDream, Is.Not.Null);
@@ -299,7 +297,6 @@ namespace Sleepwalking.Tests.PlayMode
             for (int q = 0; q <= prefabs.Length; q++)
             {
                 if (q == 0) activateRoomTarget.Invoke(ui, new object[] { dreamHotspot });
-                else startDream.Invoke(game, null);
                 float deadline = Time.realtimeSinceStartup + 10f;
                 while ((!((bool)inDream.GetValue(game)) || (bool)transitioning.GetValue(game)) && Time.realtimeSinceStartup < deadline)
                     yield return null;
@@ -356,21 +353,21 @@ namespace Sleepwalking.Tests.PlayMode
 
                 completeDream.Invoke(game, null);
                 deadline = Time.realtimeSinceStartup + 10f;
-                while (((bool)inDream.GetValue(game) || (bool)transitioning.GetValue(game)) && Time.realtimeSinceStartup < deadline)
+                while ((bool)transitioning.GetValue(game) && Time.realtimeSinceStartup < deadline)
                     yield return null;
 
-                Assert.That((bool)inDream.GetValue(game), Is.False, "Dream " + (q + 1) + " did not return to the room.");
-                Assert.That((bool)transitioning.GetValue(game), Is.False, "Wake " + (q + 1) + " transition did not finish.");
+                Assert.That((bool)inDream.GetValue(game), Is.True, "Dream " + (q + 1) + " did not advance to the next dream.");
+                Assert.That((bool)transitioning.GetValue(game), Is.False, "Dream " + (q + 1) + " transition did not finish.");
                 Assert.That((int)completedDreams.GetValue(game), Is.EqualTo(q + 1));
-                Assert.That(room.activeSelf, Is.True, "The waking room must return after dream " + (q + 1) + ".");
-                AssertPosterMatchesOdradek(environment, poster);
+                Assert.That(room.activeSelf, Is.False, "The room must stay hidden between dreams.");
                 Assert.That(GameObject.Find("Dream L" + (q % prefabs.Length + 1).ToString("00")), Is.Null,
                     "The completed dream level must be removed.");
                 if (q == 0)
                 {
-                    Assert.That(paintField.GetValue(game), Is.Null, "Leaving the dream must clear paint state.");
-                    Assert.That(GameObject.Find("Paint marks (current dream)"), Is.Null,
-                        "Leaving the dream must destroy its paint marks.");
+                    GameObject nextPaint = (GameObject)paintField.GetValue(game);
+                    Assert.That(nextPaint, Is.Not.Null, "The next dream must create a new paint container.");
+                    Assert.That(nextPaint.transform.childCount, Is.Zero,
+                        "Paint marks must not carry into the next dream.");
                 }
             }
 

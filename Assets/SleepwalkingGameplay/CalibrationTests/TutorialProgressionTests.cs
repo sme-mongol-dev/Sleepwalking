@@ -11,7 +11,7 @@ namespace Sleepwalking.Tests.PlayMode
     public sealed class TutorialProgressionTests
     {
         [UnityTest]
-        public IEnumerator TutorialsWakeBetweenStagesThenMainDreamsRepeatWithoutThem()
+        public IEnumerator TutorialsAndMainDreamsAdvanceDirectly()
         {
             AsyncOperation loading = SceneManager.LoadSceneAsync("Assets/Scenes/Sleepwalking.unity");
             while (!loading.isDone) yield return null;
@@ -38,6 +38,8 @@ namespace Sleepwalking.Tests.PlayMode
             }
             MethodInfo start = gameType.GetMethod("StartDream");
             MethodInfo complete = gameType.GetMethod("CompleteDream");
+            GameObject room = GameObject.Find("Waking room");
+            Assert.That(room, Is.Not.Null);
 
             start.Invoke(game, null);
             yield return WaitForState(game, true);
@@ -55,16 +57,14 @@ namespace Sleepwalking.Tests.PlayMode
             Assert.That(dashRemaining, Is.Zero, "Shift started a dash in Tutorial1.");
 
             complete.Invoke(game, null);
-            yield return WaitForState(game, false);
-            Assert.That(GameObject.Find("Waking room"), Is.Not.Null);
+            yield return WaitForState(game, true);
+            Assert.That(GameObject.Find("Tutorial 2"), Is.Not.Null);
+            Assert.That(room.activeSelf, Is.False);
             Assert.That((int)gameType.GetProperty("TutorialStage").GetValue(game), Is.EqualTo(1));
             Assert.That((int)gameType.GetProperty("CompletedDreams").GetValue(game), Is.Zero);
             Assert.That((int)gameType.GetField("roomChange", BindingFlags.Instance | BindingFlags.NonPublic)
                 .GetValue(game), Is.EqualTo(1));
 
-            start.Invoke(game, null);
-            yield return WaitForState(game, true);
-            Assert.That(GameObject.Find("Tutorial 2"), Is.Not.Null);
             AssertDefinitionIndex(GameObject.Find("Tutorial 2"), -1);
             AssertStyle(game, 2);
             player = FindPlayer();
@@ -76,30 +76,27 @@ namespace Sleepwalking.Tests.PlayMode
             Assert.That(dashRemaining, Is.GreaterThan(0f), "Shift did not start a dash in Tutorial2.");
 
             complete.Invoke(game, null);
-            yield return WaitForState(game, false);
+            yield return WaitForState(game, true);
+            Assert.That(GameObject.Find("Dream L01"), Is.Not.Null);
+            Assert.That(room.activeSelf, Is.False);
             Assert.That((int)gameType.GetProperty("TutorialStage").GetValue(game), Is.EqualTo(2));
             Assert.That((int)gameType.GetProperty("CompletedDreams").GetValue(game), Is.Zero);
             Assert.That((int)gameType.GetField("roomChange", BindingFlags.Instance | BindingFlags.NonPublic)
                 .GetValue(game), Is.EqualTo(2));
 
-            start.Invoke(game, null);
-            yield return WaitForState(game, true);
-            Assert.That(GameObject.Find("Dream L01"), Is.Not.Null);
             AssertStyle(game, 1);
             complete.Invoke(game, null);
-            yield return WaitForState(game, false);
+            yield return WaitForState(game, true);
             Assert.That((int)gameType.GetProperty("CompletedDreams").GetValue(game), Is.EqualTo(1));
-
-            gameType.GetField("completedDreams", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(game, 6);
-            start.Invoke(game, null);
-            yield return WaitForState(game, true);
-            Assert.That(GameObject.Find("Dream L07"), Is.Not.Null);
-            AssertStyle(game, 3);
-            complete.Invoke(game, null);
-            yield return WaitForState(game, false);
+            for (int q = 2; q <= 7; q++)
+            {
+                Assert.That(GameObject.Find("Dream L" + q.ToString("00")), Is.Not.Null);
+                Assert.That(room.activeSelf, Is.False);
+                if (q == 7) AssertStyle(game, 3);
+                complete.Invoke(game, null);
+                yield return WaitForState(game, true);
+            }
             Assert.That((int)gameType.GetProperty("CompletedDreams").GetValue(game), Is.EqualTo(7));
-            start.Invoke(game, null);
-            yield return WaitForState(game, true);
             Assert.That(GameObject.Find("Dream L01"), Is.Not.Null);
             Assert.That(GameObject.Find("Tutorial 1"), Is.Null);
             Assert.That((int)gameType.GetField("style", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(game),
